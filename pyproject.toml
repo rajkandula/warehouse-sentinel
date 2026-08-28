@@ -1,0 +1,41 @@
+[project]
+name = "warehouse-sentinel"
+version = "1.0.0"
+description = "Autonomous background agents that audit a data warehouse for quality defects, at warehouse scale."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+
+dependencies = [
+  "google-genai>=2.20.0",
+  "google-adk>=2.8.0",
+  "pydantic>=2.9",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "duckdb>=1.1",
+  "pyarrow>=17",
+]
+
+[project.optional-dependencies]
+cloud = [
+  "google-cloud-firestore>=2.19",
+  "google-cloud-pubsub>=2.23",
+  "google-cloud-bigquery>=3.25",
+  "opentelemetry-sdk>=1.27",
+  "opentelemetry-exporter-gcp-trace>=1.7",
+]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
+
+[project.scripts]
+sentinel = "sentinel.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["sentinel*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

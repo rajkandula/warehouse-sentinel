@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# local state and generated data
+sentinel.db
+sentinel.db-wal
+sentinel.db-shm
+data/
+*.parquet
+
+.env
+.env.local
+.DS_Store
+.pytest_cache/

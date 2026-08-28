@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warehouse Sentinel</title>
+<style>
+  :root {
+    --bg:#0b0f14; --panel:#121821; --panel-2:#171f2b; --line:#233040;
+    --text:#e6edf3; --muted:#8b9bb0; --accent:#4f9cf9; --accent-dim:#1f3f66;
+    --critical:#ff5f56; --high:#ffa53c; --medium:#4f9cf9; --low:#6b7b8f; --ok:#3fb950;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  }
+  header {
+    display:flex; align-items:center; gap:16px; padding:16px 24px;
+    border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:10;
+  }
+  header h1 { font-size:16px; margin:0; font-weight:650; letter-spacing:-.01em; }
+  header .dot { width:9px; height:9px; border-radius:50%; background:var(--ok); box-shadow:0 0 10px var(--ok); }
+  header .spacer { flex:1; }
+  .pill {
+    font:11px/1 var(--mono); color:var(--muted); border:1px solid var(--line);
+    padding:5px 9px; border-radius:999px; white-space:nowrap;
+  }
+  main { max-width:1240px; margin:0 auto; padding:24px; display:grid; gap:20px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:900px){ .row { grid-template-columns:1fr; } }
+  .card {
+    background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden;
+  }
+  .card > h2 {
+    margin:0; padding:13px 16px; font-size:12px; font-weight:600; letter-spacing:.07em;
+    text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--line);
+    display:flex; align-items:center; gap:10px;
+  }
+  .card .body { padding:16px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text] {
+    flex:1; min-width:220px; background:var(--bg); border:1px solid var(--line); color:var(--text);
+    padding:10px 12px; border-radius:8px; font:13px var(--mono); outline:none;
+  }
+  input[type=text]:focus { border-color:var(--accent); }
+  button {
+    background:var(--accent); color:#04101f; border:0; padding:10px 16px; border-radius:8px;
+    font-weight:650; font-size:13px; cursor:pointer; white-space:nowrap;
+  }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); font-weight:500; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:12px; }
+  .stat { background:var(--panel-2); border:1px solid var(--line); border-radius:9px; padding:11px 13px; }
+  .stat .k { font:10px/1 var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .stat .v { font-size:21px; font-weight:650; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .bar { height:6px; background:var(--bg); border-radius:99px; overflow:hidden; margin-top:14px; border:1px solid var(--line); }
+  .bar > i { display:block; height:100%; background:linear-gradient(90deg,var(--accent-dim),var(--accent)); width:0%; transition:width .35s ease; }
+  ul.feed, ul.tables { list-style:none; margin:0; padding:0; max-height:300px; overflow:auto; }
+  ul.feed li {
+    font:12px/1.5 var(--mono); padding:6px 16px; border-bottom:1px solid rgba(35,48,64,.5);
+    display:flex; gap:10px; color:var(--muted);
+  }
+  ul.feed li b { color:var(--text); font-weight:600; min-width:112px; }
+  ul.tables li { padding:9px 16px; border-bottom:1px solid rgba(35,48,64,.5); display:flex; align-items:center; gap:10px; }
+  ul.tables .name { font:12px var(--mono); flex:1; }
+  .badge { font:10px/1 var(--mono); padding:4px 7px; border-radius:5px; text-transform:uppercase; letter-spacing:.05em; }
+  .badge.done{background:rgba(63,185,80,.14);color:var(--ok)}
+  .badge.running{background:rgba(79,156,249,.16);color:var(--accent)}
+  .badge.pending{background:rgba(139,155,176,.12);color:var(--muted)}
+  .badge.failed{background:rgba(255,95,86,.15);color:var(--critical)}
+  .finding { padding:13px 16px; border-bottom:1px solid rgba(35,48,64,.5); }
+  .finding:last-child { border-bottom:0; }
+  .finding .top { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .sev { font:10px/1 var(--mono); padding:4px 7px; border-radius:5px; text-transform:uppercase; font-weight:700; }
+  .sev.critical{background:rgba(255,95,86,.16);color:var(--critical)}
+  .sev.high{background:rgba(255,165,60,.16);color:var(--high)}
+  .sev.medium{background:rgba(79,156,249,.16);color:var(--medium)}
+  .sev.low{background:rgba(107,123,143,.16);color:var(--low)}
+  .finding .loc { font:12px var(--mono); font-weight:600; }
+  .finding .meta { color:var(--muted); font:11px var(--mono); margin-left:auto; }
+  .finding .fix { color:var(--muted); font-size:12.5px; margin-top:6px; }
+  .empty { color:var(--muted); padding:26px 16px; text-align:center; font-size:13px; }
+  #report { padding:16px; font-size:13.5px; max-height:420px; overflow:auto; }
+  #report h2 { font-size:14px; margin:18px 0 8px; color:var(--accent); }
+  #report h2:first-child { margin-top:0; }
+  #report code { background:var(--panel-2); padding:1px 5px; border-radius:4px; font:12px var(--mono); }
+  #report ol, #report ul { padding-left:20px; }
+  #report li { margin:5px 0; }
+  #answer { white-space:pre-wrap; padding:14px 16px; font-size:13.5px; border-top:1px solid var(--line); color:var(--text); }
+  .hint { color:var(--muted); font-size:12px; margin-top:9px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="health-dot"></span>
+  <h1>Warehouse Sentinel</h1>
+  <span class="pill" id="pill-model">model …</span>
+  <span class="pill" id="pill-backend">backend …</span>
+  <div class="spacer"></div>
+  <span class="pill" id="pill-job">no active job</span>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Launch an audit</h2>
+    <div class="body">
+      <div class="controls">
+        <input type="text" id="source" value="./data" placeholder="./data or bq://project.dataset" spellcheck="false">
+        <button id="btn-run">Run audit</button>
+        <button id="btn-resume" class="ghost" disabled>Resume</button>
+      </div>
+      <div class="stats" style="margin-top:16px">
+        <div class="stat"><div class="k">State</div><div class="v" id="s-state">idle</div></div>
+        <div class="stat"><div class="k">Tables</div><div class="v" id="s-tables">0/0</div></div>
+        <div class="stat"><div class="k">Findings</div><div class="v" id="s-findings">0</div></div>
+        <div class="stat"><div class="k">Tokens</div><div class="v" id="s-tokens">0</div></div>
+        <div class="stat"><div class="k">Cost</div><div class="v" id="s-cost">$0</div></div>
+      </div>
+      <div class="bar"><i id="s-bar"></i></div>
+      <div class="hint" id="strategy"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Live agent activity</h2>
+      <ul class="feed" id="feed"><li><b>idle</b><span>waiting for a job…</span></li></ul>
+    </div>
+    <div class="card">
+      <h2>Tables <span class="pill" id="pill-tables"></span></h2>
+      <ul class="tables" id="tables"><li class="empty">No job running.</li></ul>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Findings</h2>
+    <div id="findings"><div class="empty">No findings yet.</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Executive summary</h2>
+    <div id="report"><div class="empty">The report is written when the audit completes.</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Ask the analyst <span class="pill">ADK agent</span></h2>
+    <div class="body">
+      <div class="controls">
+        <input type="text" id="q" placeholder="What should I fix first?" spellcheck="false">
+        <button id="btn-ask">Ask</button>
+      </div>
+      <div class="hint">Backed by a Google ADK agent with tool access to the findings store.</div>
+    </div>
+    <div id="answer" style="display:none"></div>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let jobId = null, es = null;
+
+const fmt = (n) => (n ?? 0).toLocaleString();
+
+async function health() {
+  try {
+    const h = await (await fetch('/api/health')).json();
+    $('pill-model').textContent = h.model;
+    $('pill-backend').textContent = 'backend: ' + h.backend;
+    if (!h.llm_configured) {
+      $('health-dot').style.background = 'var(--high)';
+      $('health-dot').style.boxShadow = '0 0 10px var(--high)';
+      $('pill-model').textContent = h.model + ' (no credentials — heuristic mode)';
+    }
+  } catch (e) { $('health-dot').style.background = 'var(--critical)'; }
+}
+
+function feed(name, detail) {
+  const ul = $('feed');
+  if (ul.dataset.clean !== '1') { ul.innerHTML = ''; ul.dataset.clean = '1'; }
+  const li = document.createElement('li');
+  li.innerHTML = `<b>${name}</b><span>${detail}</span>`;
+  ul.prepend(li);
+  while (ul.children.length > 120) ul.lastChild.remove();
+}
+
+$('btn-run').onclick = async () => {
+  const source = $('source').value.trim();
+  $('btn-run').disabled = true;
+  $('feed').innerHTML = ''; $('feed').dataset.clean = '1';
+  $('findings').innerHTML = '<div class="empty">Auditing…</div>';
+  $('report').innerHTML = '<div class="empty">The report is written when the audit completes.</div>';
+  try {
+    const r = await fetch('/api/jobs', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({source_uri: source})
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    const j = await r.json();
+    jobId = j.job_id;
+    $('pill-job').textContent = jobId;
+    $('btn-resume').disabled = false;
+    feed('job.created', source);
+    listen(jobId);
+  } catch (e) {
+    feed('error', e.message);
+    $('btn-run').disabled = false;
+  }
+};
+
+$('btn-resume').onclick = async () => {
+  if (!jobId) return;
+  await fetch(`/api/jobs/${jobId}/resume`, {method: 'POST'});
+  feed('job.resume', 'resuming from checkpoint');
+  listen(jobId);
+};
+
+function listen(id) {
+  if (es) es.close();
+  es = new EventSource(`/api/jobs/${id}/events`);
+  es.onmessage = (m) => {
+    const ev = JSON.parse(m.data);
+    const d = ev.data || {};
+    if (ev.event === 'job.planned') $('strategy').textContent = d.strategy || '';
+    if (ev.event !== 'snapshot') {
+      feed(ev.event, Object.entries(d).map(([k,v]) => `${k}=${v}`).join(' ').slice(0,140));
+    }
+    refresh(id);
+    if (ev.event === 'job.finished') { es.close(); $('btn-run').disabled = false; refresh(id); }
+  };
+  es.onerror = () => { $('btn-run').disabled = false; };
+}
+
+async function refresh(id) {
+  let r;
+  try { r = await (await fetch(`/api/jobs/${id}`)).json(); } catch (e) { return; }
+  const j = r.job;
+  $('s-state').textContent = j.state;
+  $('s-tables').textContent = `${j.tables_done}/${j.tables_total}`;
+  $('s-findings').textContent = fmt(r.findings.length);
+  $('s-tokens').textContent = fmt(j.tokens_used);
+  $('s-cost').textContent = '$' + (j.cost_usd || 0).toFixed(4);
+  $('s-bar').style.width = Math.round((r.progress || 0) * 100) + '%';
+
+  const done = r.tasks.filter(t => t.state === 'done').length;
+  $('pill-tables').textContent = `${done}/${r.tasks.length} done`;
+  $('tables').innerHTML = r.tasks.map(t => `
+    <li><span class="name">${t.table}</span>
+    ${t.findings ? `<span class="pill">${t.findings} findings</span>` : ''}
+    <span class="badge ${t.state}">${t.state}</span></li>`).join('') || '<li class="empty">No tables.</li>';
+
+  $('findings').innerHTML = r.findings.length ? r.findings.map(f => `
+    <div class="finding">
+      <div class="top">
+        <span class="sev ${f.severity}">${f.severity}</span>
+        <span class="loc">${f.table}.${f.column}</span>
+        <span class="pill">${f.kind}</span>
+        <span class="meta">${fmt(f.violating_rows)} / ${fmt(f.total_rows)} rows · ${f.violation_pct}%</span>
+      </div>
+      ${f.remediation ? `<div class="fix">→ ${f.remediation}</div>` : ''}
+    </div>`).join('') : '<div class="empty">No violations detected.</div>';
+
+  if (j.report_markdown) $('report').innerHTML = md(j.report_markdown);
+}
+
+// Minimal markdown renderer — headings, bold, code, ordered/unordered lists.
+function md(src) {
+  const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = esc(src).split('\n');
+  let out = '', list = null;
+  const inline = (s) => s
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`(.+?)`/g, '<code>$1</code>');
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    let m;
+    if ((m = line.match(/^#{2,3}\s+(.*)$/))) {
+      if (list) { out += `</${list}>`; list = null; }
+      out += `<h2>${inline(m[1])}</h2>`;
+    } else if ((m = line.match(/^\s*\d+\.\s+(.*)$/))) {
+      if (list !== 'ol') { if (list) out += `</${list}>`; out += '<ol>'; list = 'ol'; }
+      out += `<li>${inline(m[1])}</li>`;
+    } else if ((m = line.match(/^\s*[-*]\s+(.*)$/))) {
+      if (list !== 'ul') { if (list) out += `</${list}>`; out += '<ul>'; list = 'ul'; }
+      out += `<li>${inline(m[1])}</li>`;
+    } else if (!line.trim()) {
+      if (list) { out += `</${list}>`; list = null; }
+    } else {
+      if (list) { out += `</${list}>`; list = null; }
+      out += `<p>${inline(line)}</p>`;
+    }
+  }
+  if (list) out += `</${list}>`;
+  return out;
+}
+
+$('btn-ask').onclick = async () => {
+  const q = $('q').value.trim();
+  if (!q) return;
+  $('btn-ask').disabled = true;
+  $('answer').style.display = 'block';
+  $('answer').textContent = 'thinking…';
+  try {
+    const r = await fetch('/api/ask', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question: q})
+    });
+    const j = await r.json();
+    $('answer').textContent = j.answer || j.detail || 'no answer';
+  } catch (e) { $('answer').textContent = 'error: ' + e.message; }
+  $('btn-ask').disabled = false;
+};
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-ask').click(); });
+$('source').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-run').click(); });
+
+health();
+</script>
+</body>
+</html>
